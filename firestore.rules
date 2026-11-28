@@ -6,7 +6,8 @@ service cloud.firestore {
     function isMe(uid) { return signedIn() && request.auth.uid == uid; }
     function rawMem(oid) { return signedIn() && exists(/databases/$(database)/documents/offices/$(oid)/users/$(request.auth.uid)); }
     // موافقة أدمن المكتب (لو مفعّلة): العضو اللي لسه ماتوافقش عليه مايشوفش حاجة
-    function isMemberOf(oid) { return rawMem(oid) && (
+    function isMemberOf(oid) { return rawMem(oid)
+      && get(/databases/$(database)/documents/offices/$(oid)/users/$(request.auth.uid)).data.get('banned', false) != true && (
          !exists(/databases/$(database)/documents/offices/$(oid)/config/app)
       || get(/databases/$(database)/documents/offices/$(oid)/config/app).data.get('approval', false) != true
       || request.auth.uid in get(/databases/$(database)/documents/offices/$(oid)/config/app).data.get('admins', [])
@@ -56,14 +57,15 @@ service cloud.firestore {
 
       // المستخدمين: كل واحد يعدّل بروفايله بس
       match /users/{uid} {
-        allow read: if mem() || (isMe(uid) && rawMem(oid));
+        allow read: if mem() || (isMe(uid) && rawMem(oid)) || (rawMem(oid) && uid in get(cfg()).data.get('admins', []));
         // الانضمام: لازم الكود الصح · بعدها كل واحد يعدّل نفسه بس (من غير ما يوافق على نفسه)
         allow create: if isMe(uid) && request.resource.data.code == getAfter(/databases/$(database)/documents/offices/$(oid)).data.code
-                      && !('approved' in request.resource.data) && !('rejected' in request.resource.data);
+                      && !('approved' in request.resource.data) && !('rejected' in request.resource.data) && !('banned' in request.resource.data);
         allow update: if (isMe(uid)
                           && request.resource.data.get('approved', null) == resource.data.get('approved', null)
-                          && request.resource.data.get('rejected', null) == resource.data.get('rejected', null))
-                      || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approved', 'rejected', 'push']));
+                          && request.resource.data.get('rejected', null) == resource.data.get('rejected', null)
+                          && request.resource.data.get('banned', null) == resource.data.get('banned', null))
+                      || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approved', 'rejected', 'push', 'banned', 'name']));
       }
 
       // الإعدادات: أول واحد بيعمل نفسه أدمن، وبعدها الأدمن بس يعدّل

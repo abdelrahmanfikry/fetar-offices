@@ -22,7 +22,7 @@ rep("  if (!['users','orders','items','transfers','rests','config','carry','cata
 rep("  L('complaints', collection(ODB(),'complaints'),",
 """  L('office', ODB(), d => { S.office = d.exists() ? { id:d.id, ...d.data() } : null; });
   L('complaints', collection(ODB(),'complaints'),""")
-rep("if (e?.code === 'permission-denied' && (amPending() || !S.loaded.meDoc)) { S.loaded[name] = true; render(); return; } toast(errMsg(e)); }));","if (e?.code === 'permission-denied' && (amPending() || !S.loaded.meDoc)) { S.loaded[name] = true; render(); return; } toast(errMsg(e)); S.loaded[name] = true; render(); }));")
+rep("if (e?.code === 'permission-denied' && (amPending() || S.meDoc?.banned || !S.loaded.meDoc)) { S.loaded[name] = true; render(); return; } toast(errMsg(e)); }));","if (e?.code === 'permission-denied' && (amPending() || S.meDoc?.banned || !S.loaded.meDoc)) { S.loaded[name] = true; render(); return; } toast(errMsg(e)); S.loaded[name] = true; render(); }));")
 rep("""onAuthStateChanged(auth, user => {
   stopListeners(); S.me = user; closeModal();
   if (user) startListeners();
@@ -42,7 +42,7 @@ rep("""  return `<h2>حسابي</h2><div class="card">
   <div class="card">
     <form id="profForm">""")
 rep("""${S.ramadan ? 'فطار المكتب 🌙' : 'فطار المكتب'}</a>""", """${esc(S.office?.name || 'فطار المكتب')}${S.ramadan ? ' 🌙' : ''}</a>""")
-rep("serverTimestamp, writeBatch, getDocs, increment, deleteField }","serverTimestamp, writeBatch, getDocs, getDoc, increment, deleteField }")
+rep("serverTimestamp, writeBatch, getDocs, getDoc, increment, deleteField }","serverTimestamp, writeBatch, getDocs, getDoc, increment, deleteField }")
 s=re.sub(r'const firebaseConfig = \{.*?\};','''const firebaseConfig = {
   apiKey: "AIzaSyDbj9I3wq6Dr4WfhqA3J1dFL-tinLAncCc",
   authDomain: "fetar-offices.firebaseapp.com",
