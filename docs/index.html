@@ -1915,7 +1915,9 @@ document.addEventListener('submit', async e => {
       const code = f.get('code').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
       const c = await getDoc(doc(db,'codes',code)); if (!c.exists()) throw new Error('الكود ده مش موجود — اتأكد منه');
       const oid = c.data().oid;
+      const had = await getDoc(doc(db,'offices',oid,'users',me())).then(d => d.exists()).catch(() => false);
       await setDoc(doc(db,'offices',oid,'users',me()), { ...prof, code }, { merge:true });
+      if (!had) notifyOfficeAdmins(oid, prof.name);
       const o = await getDoc(doc(db,'offices',oid));
       await setCur(oid, { id: oid, name: o.data()?.name || 'مكتب' }); toast('أهلًا بيك في ' + (o.data()?.name || 'المكتب') + ' 🎉');
     } else {
@@ -1928,6 +1930,19 @@ document.addEventListener('submit', async e => {
     }
   } catch (err) { toast(errMsg(err)); btn.disabled = false; }
 });
+// عضو جديد دخل المكتب بالكود: إشعار لأدمنز المكتب ده بس
+async function notifyOfficeAdmins(oid, name){ try {
+  if (!PUSH_URL.startsWith('https://') || !PUSH_HOST) return;
+  const cf = await getDoc(doc(db,'offices',oid,'config','app')); const admins = cf.exists() ? (cf.data().admins || []) : [], appr = cf.exists() && cf.data().approval === true;
+  const subs = [];
+  for (const a of admins){ if (a === me()) continue; const u = await getDoc(doc(db,'offices',oid,'users',a)).catch(() => null);
+    for (const v of Object.values(u?.data?.()?.push || {})) if (v?.endpoint && v.keys) subs.push({ endpoint:v.endpoint, keys:v.keys }); }
+  if (!subs.length) return;
+  const tok = await auth.currentUser.getIdToken().catch(() => '');
+  await fetch(PUSH_URL, { method:'POST', headers:{ 'Content-Type':'application/json', ...(tok ? { Authorization:'Bearer ' + tok } : {}) },
+    body: JSON.stringify({ subs, title: appr ? '👤 عضو جديد مستني موافقتك' : '👤 عضو جديد دخل المكتب', body: `${name} (${S.me.email})`, hash: '#members' }) });
+} catch (e) { console.warn(e); } }
+
 </script>
 </body>
 </html>
